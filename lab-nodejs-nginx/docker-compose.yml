@@ -1,0 +1,64 @@
+# Laboratori · Node.js + Express darrere de Nginx, amb MySQL
+#   navegador → nginx (8400:80) → app (3000) → bd (3306)
+# Els noms dels serveis (bd, app, nginx) són els mateixos que els noms dels
+# contenidors de la prova pas a pas: per això default.conf fa proxy_pass http://app:3000
+
+services:
+  bd:
+    build: ./bd
+    image: contactes-bd:1.0
+    environment:
+      MYSQL_ROOT_PASSWORD: secret1234
+      MYSQL_DATABASE: contactes
+      MYSQL_USER: daw
+      MYSQL_PASSWORD: daw1234
+    volumes:
+      - dades_contactes:/var/lib/mysql
+    networks:
+      - xarxa-contactes
+    healthcheck:
+      # 127.0.0.1 (TCP) i no localhost (socket): així no dona "healthy"
+      # mentre MySQL encara executa els scripts d'initdb
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -udaw -pdaw1234 --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: ./app
+    image: contactes-app:1.0
+    environment:
+      RDS_HOSTNAME: bd
+      RDS_DB_NAME: contactes
+      RDS_USERNAME: daw
+      RDS_PASSWORD: daw1234
+      RDS_PORT: 3306
+    depends_on:
+      bd:
+        condition: service_healthy     # no arrenquis l'app fins que MySQL accepti connexions
+    networks:
+      - xarxa-contactes
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/salut"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  nginx:
+    build: ./nginx
+    image: contactes-nginx:1.0
+    ports:
+      - "8400:80"                      # l'ÚNIC port publicat: tot entra per Nginx
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - xarxa-contactes
+    restart: unless-stopped
+
+networks:
+  xarxa-contactes:
+
+volumes:
+  dades_contactes:

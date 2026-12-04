@@ -1,0 +1,4 @@
+node_modules/
+npm-debug.log
+# Certificats de l'exercici HTTPS
+lab-nodejs-nginx/nginx/ssl/
