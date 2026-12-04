@@ -1,7 +1,11 @@
-# Laboratori · Nginx com a proxy invers davant de l'app Node
+# Laboratori · Nginx com a porta d'entrada: estàtics + proxy invers cap a l'app Node
 FROM nginx:alpine
 
-# Substituïm la configuració per defecte per la del proxy invers
+# Configuració: estàtics, proxy invers i pàgina d'error
 COPY default.conf /etc/nginx/conf.d/default.conf
+
+# Fitxers estàtics (CSS, imatges) i pàgina d'error pròpia
+COPY static/ /usr/share/nginx/html/static/
+COPY 50x.html /usr/share/nginx/html/50x.html
 
 EXPOSE 80

@@ -1,8 +1,19 @@
 # Node.js + Express darrere de Nginx, amb MySQL
 
-Un servidor web (**Nginx**) fa de **proxy invers** davant d'un servidor
-d'aplicacions (**Node.js + Express**), que és l'únic que parla amb la base de
-dades (**MySQL**). Només Nginx publica un port cap a fora.
+Un servidor web (**Nginx**) és la porta d'entrada d'un servidor d'aplicacions
+(**Node.js + Express**), que és l'únic que parla amb la base de dades (**MySQL**).
+Només Nginx publica un port cap a fora.
+
+| Petició | Qui la respon |
+|---|---|
+| `/static/...` (CSS, imatges) | **Nginx**, directament des del disc, amb memòria cau (7 dies) i gzip. No arriba mai a Node. |
+| qualsevol altra | Nginx la reenvia (`proxy_pass`) a `app:3000`, que consulta MySQL i genera l'HTML. |
+| si l'app no respon | **Nginx** retorna la seva pàgina `50x.html`. |
+
+Per què Nginx i no publicar directament el port 3000 de Node? Perquè serveix els
+estàtics molt més de pressa, dona la cara amb una pàgina d'error quan l'app cau,
+és l'únic punt d'entrada (l'app i la BD queden amagades), i és on es configura
+l'HTTPS i, més endavant, el repartiment de càrrega.
 
 ![Com queden els contenidors](arquitectura.png)
 
@@ -17,15 +28,18 @@ lab-nodejs-nginx/
 │   ├── db.js                    # pool de connexions (variables RDS_*)
 │   └── server.js                # rutes /, POST / i /salut
 ├── nginx/
-│   ├── Dockerfile               # nginx:alpine + default.conf
-│   └── default.conf             # proxy_pass http://app:3000
+│   ├── Dockerfile               # nginx:alpine + default.conf + estàtics
+│   ├── default.conf             # /static/ des del disc, la resta → proxy_pass http://app:3000
+│   ├── 50x.html                 # pàgina d'error si l'app no respon
+│   └── static/                  # css/estils.css, img/logo.svg
 ├── docker-compose.yml           # els tres serveis junts
-└── arquitectura.png
+├── arquitectura.png
+└── captura-app.png             # com s'ha de veure al navegador
 ```
 
 | Contenidor | Imatge | Port | Paper |
 |---|---|---|---|
-| `nginx` | `contactes-nginx:1.0` | **8400** → 80 | servidor web / proxy invers |
+| `nginx` | `contactes-nginx:1.0` | **8400** → 80 | porta d'entrada: estàtics, pàgina d'error i proxy invers |
 | `app` | `contactes-app:1.0` | 3000 (intern) | servidor d'aplicacions |
 | `bd` | `contactes-bd:1.0` | 3306 (intern) | base de dades, volum `dades_contactes` |
 
@@ -95,6 +109,7 @@ docker exec app wget -qO- http://localhost:3000/salut          # des de dins del
 docker run --rm --network xarxa-contactes alpine \
   wget -qO- http://app:3000/                                   # des d'un altre contenidor, pel NOM "app"
 curl -m 3 http://localhost:3000/                               # des de la VM: falla, el port no és publicat
+docker exec app wget -qO- http://localhost:3000/static/css/estils.css   # 404: els estàtics NO són a l'app
 ```
 
 ✔ `/salut` respon `{"estat":"ok"}` i `/` retorna l'HTML amb els 2 contactes
@@ -116,13 +131,19 @@ curl http://localhost:8400/salut               # la respon Express, a través de
 curl -d "nom=Anna Soler&email=anna@exemple.cat" http://localhost:8400/   # afegeix un contacte (302)
 docker exec bd mysql -udaw -pdaw1234 contactes -e "SELECT * FROM contactes;"  # ja hi és
 docker logs app                                # cada petició, amb la IP real del client
+
+curl -I http://localhost:8400/static/css/estils.css   # el respon Nginx: Cache-Control, sense capçaleres de Helmet
+docker logs app                                # cap petició a /static/: no han arribat a Node
 ```
 
 Navegador de l'amfitrió: <http://localhost:8400>
 
+![L'aplicació al navegador](captura-app.png)
+
 > **Prova-ho:** si aixeques `nginx` sense que existeixi `app`, Nginx no arrenca:
 > `docker logs nginx` mostra `host not found in upstream "app"`.
-> Si atures només l'app (`docker stop app`), Nginx respon **502 Bad Gateway**.
+> Si atures només l'app (`docker stop app`), Nginx respon **502 Bad Gateway** amb la seva
+> pàgina `50x.html`, i els fitxers de `/static/` continuen funcionant.
 
 ### 4. Neteja de la part A
 
@@ -153,6 +174,7 @@ També es pot provar servei a servei:
 docker compose exec bd mysql -udaw -pdaw1234 contactes -e "SELECT * FROM contactes;"
 docker compose exec app wget -qO- http://localhost:3000/salut
 docker compose exec nginx wget -qO- http://app:3000/salut
+curl -I http://localhost:8400/static/css/estils.css          # el respon Nginx sol
 docker compose stop app && curl -I http://localhost:8400/    # 502 Bad Gateway
 docker compose start app
 ```

@@ -31,27 +31,27 @@ function escapeHtml(text) {
     .split('"').join('&quot;');
 }
 
+// L'app només genera l'HTML dinàmic (la llista de contactes).
+// El CSS i el logo són fitxers estàtics: els serveix Nginx a /static/
 function renderPage(items) {
   var head =
     '<!DOCTYPE html>' +
     '<html lang="ca">' +
     '<head><meta charset="UTF-8">' +
     '<title>Directori de Contactes - Node</title>' +
-    '<style>' +
-    'body { font-family: sans-serif; background: #f4f4f4; padding: 20px; }' +
-    '.container { max-width: 500px; background: white; padding: 20px; margin: auto; border-radius: 8px; }' +
-    'input { width: 100%; padding: 10px; margin: 10px 0; box-sizing: border-box; }' +
-    'button { background: #61dafb; border: none; padding: 10px; width: 100%; cursor: pointer; font-weight: bold; }' +
-    'ul { list-style: none; padding: 0; }' +
-    'li { background: #eee; margin: 5px 0; padding: 10px; border-radius: 4px; }' +
-    '</style></head><body><div class="container">' +
-    '<h1>Directori de Contactes (Node/Express)</h1>' +
+    '<link rel="icon" href="/static/img/logo.svg">' +
+    '<link rel="stylesheet" href="/static/css/estils.css">' +
+    '</head><body><div class="container">' +
+    '<header><img src="/static/img/logo.svg" alt="">' +
+    '<h1>Directori de Contactes (Node/Express)</h1></header>' +
     '<form method="POST">' +
     '<input type="text" name="nom" placeholder="Nom complet" required>' +
     '<input type="email" name="email" placeholder="Correu electronic">' +
     '<button type="submit">Afegir Contacte</button>' +
     '</form><hr><h2>Contactes Registrats</h2><ul>';
-  var foot = '</ul></div></body></html>';
+  var foot = '</ul><footer>HTML generat per Node a les ' +
+    new Date().toLocaleTimeString('ca-ES', { timeZone: 'Europe/Madrid' }) +
+    ' · CSS i logo servits per Nginx</footer></div></body></html>';
   return head + items + foot;
 }
 
