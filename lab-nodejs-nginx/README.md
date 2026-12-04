@@ -26,7 +26,10 @@ lab-nodejs-nginx/
 │   ├── Dockerfile               # node:22-alpine, npm ci, USER node
 │   ├── package.json / package-lock.json
 │   ├── db.js                    # pool de connexions (variables RDS_*)
-│   └── server.js                # rutes /, POST / i /salut
+│   ├── server.js                # rutes /, POST / i /salut (sense HTML)
+│   └── views/                   # plantilles EJS
+│       ├── index.ejs            # formulari + llista de contactes
+│       └── partials/            # cap.ejs i peu.ejs, comuns a totes les pàgines
 ├── nginx/
 │   ├── Dockerfile               # nginx:alpine + default.conf + estàtics
 │   ├── default.conf             # /static/ des del disc, la resta → proxy_pass http://app:3000
@@ -40,7 +43,7 @@ lab-nodejs-nginx/
 | Contenidor | Imatge | Port | Paper |
 |---|---|---|---|
 | `nginx` | `contactes-nginx:1.0` | **8400** → 80 | porta d'entrada: estàtics, pàgina d'error i proxy invers |
-| `app` | `contactes-app:1.0` | 3000 (intern) | servidor d'aplicacions |
+| `app` | `contactes-app:1.0` | 3000 (intern) | servidor d'aplicacions: dades de MySQL + plantilles EJS |
 | `bd` | `contactes-bd:1.0` | 3306 (intern) | base de dades, volum `dades_contactes` |
 
 Totes les ordres s'executen a la VM, des de `~/desplegament-0614-aplicacions/lab-nodejs-nginx`.

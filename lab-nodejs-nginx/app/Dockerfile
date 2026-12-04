@@ -8,8 +8,9 @@ WORKDIR /usr/src/app
 COPY package*.json ./
 RUN npm ci --omit=dev
 
-# 2n el codi de l'aplicació
+# 2n el codi de l'aplicació i les plantilles
 COPY server.js db.js ./
+COPY views/ ./views/
 
 # No executis l'aplicació com a root: la imatge ja porta l'usuari "node"
 USER node

@@ -1,0 +1,21 @@
+<%- include('partials/cap', { titol: 'Directori de Contactes' }) %>
+
+    <form method="POST">
+      <input type="text" name="nom" placeholder="Nom complet" required>
+      <input type="email" name="email" placeholder="Correu electrònic">
+      <button type="submit">Afegir contacte</button>
+    </form>
+    <hr>
+
+    <h2>Contactes registrats (<%= contactes.length %>)</h2>
+    <% if (contactes.length === 0) { %>
+      <p>Encara no hi ha cap contacte.</p>
+    <% } else { %>
+      <ul>
+        <% contactes.forEach(function (c) { %>
+          <li><strong><%= c.nom %></strong><br><small><%= c.email %></small></li>
+        <% }); %>
+      </ul>
+    <% } %>
+
+<%- include('partials/peu') %>

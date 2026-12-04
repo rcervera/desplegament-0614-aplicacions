@@ -1,9 +1,14 @@
 // Servidor d'aplicacions: Node.js + Express
+const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
 const pool = require('./db');
 
 const app = express();
+
+// Plantilles EJS: l'HTML viu a la carpeta views/, separat del codi
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
 app.disable('x-powered-by');                 // no diguis quina tecnologia hi ha al darrere
 // Capçaleres HTTP de seguretat. Dues les desactivem perquè el TLS (HTTPS)
 // és cosa de Nginx, no de l'app: si l'app les enviés per HTTP, el navegador
@@ -22,48 +27,15 @@ app.use(function (req, res, next) {
   next();
 });
 
-function escapeHtml(text) {
-  var s = (text === null || text === undefined) ? '' : String(text);
-  return s
-    .split('&').join('&amp;')
-    .split('<').join('&lt;')
-    .split('>').join('&gt;')
-    .split('"').join('&quot;');
-}
-
-// L'app només genera l'HTML dinàmic (la llista de contactes).
-// El CSS i el logo són fitxers estàtics: els serveix Nginx a /static/
-function renderPage(items) {
-  var head =
-    '<!DOCTYPE html>' +
-    '<html lang="ca">' +
-    '<head><meta charset="UTF-8">' +
-    '<title>Directori de Contactes - Node</title>' +
-    '<link rel="icon" href="/static/img/logo.svg">' +
-    '<link rel="stylesheet" href="/static/css/estils.css">' +
-    '</head><body><div class="container">' +
-    '<header><img src="/static/img/logo.svg" alt="">' +
-    '<h1>Directori de Contactes (Node/Express)</h1></header>' +
-    '<form method="POST">' +
-    '<input type="text" name="nom" placeholder="Nom complet" required>' +
-    '<input type="email" name="email" placeholder="Correu electronic">' +
-    '<button type="submit">Afegir Contacte</button>' +
-    '</form><hr><h2>Contactes Registrats</h2><ul>';
-  var foot = '</ul><footer>HTML generat per Node a les ' +
-    new Date().toLocaleTimeString('ca-ES', { timeZone: 'Europe/Madrid' }) +
-    ' · CSS i logo servits per Nginx</footer></div></body></html>';
-  return head + items + foot;
-}
-
 app.get('/', function (req, res) {
   pool.query('SELECT * FROM contactes ORDER BY id DESC').then(function (result) {
-    var rows = result[0];
-    var items = rows.map(function (c) {
-      return '<li><strong>' + escapeHtml(c.nom) + '</strong><br><small>' + escapeHtml(c.email) + '</small></li>';
-    }).join('');
-    res.send(renderPage(items));
+    // La lògica només prepara les dades; l'HTML és a views/index.ejs
+    res.render('index', {
+      contactes: result[0],
+      hora: new Date().toLocaleTimeString('ca-ES', { timeZone: 'Europe/Madrid' })
+    });
   }).catch(function (err) {
-    res.status(500).send('Error de connexio: ' + err.message);
+    res.status(500).type('text').send('Error de connexio: ' + err.message);
   });
 });
 
@@ -76,7 +48,7 @@ app.post('/', function (req, res) {
   pool.query('INSERT INTO contactes (nom, email) VALUES (?, ?)', [nom, email]).then(function () {
     res.redirect('/');
   }).catch(function (err) {
-    res.status(500).send('Error en desar: ' + err.message);
+    res.status(500).type('text').send('Error en desar: ' + err.message);
   });
 });
 
